@@ -4,6 +4,7 @@ const Appointment = require("../models/appointment");
 const Doctor = require("../models/doctor");
 const nodemailer = require("nodemailer");
 const DailyEarning = require("../models/DailyEarning");
+const authMiddleware = require("../middlewares/authMiddleware");
 
 // SEND EMAIL
 const sendMail = async ({ email, subject, message }) => {
@@ -59,29 +60,56 @@ const bookingConfirmationTemplate = ({
 };
 
 // BOOK APPOINTMENT  (PREVENT DOUBLE BOOKING)
-router.post("/book", async (req, res) => {
-    try {
-        const { doctorId, patientName, patientEmail, date, time } = req.body;
 
-        if (!doctorId || !patientName || !patientEmail || !date || !time) {
-            return res.json({ success: false, message: "All fields are required" });
+router.post("/book", authMiddleware, async (req, res) => {
+    try {
+
+        if (req.user.role === "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Admin accounts cannot book appointments",
+            });
+        }
+
+        if (req.user.role === "doctor") {
+            return res.status(403).json({
+                success: false,
+                message: "Doctors cannot book appointments",
+            });
+        }
+
+        const { doctorId, date, time } = req.body;
+
+        const patientName = req.user.name;
+        const patientEmail = req.user.email;
+
+        if (!doctorId || !date || !time) {
+            return res.json({
+                success: false,
+                message: "All fields are required",
+            });
         }
 
         const doctor = await Doctor.findById(doctorId);
-        if (!doctor) return res.json({ success: false, message: "Doctor not found" });
+        if (!doctor) {
+            return res.json({
+                success: false,
+                message: "Doctor not found",
+            });
+        }
 
-        // CHECK IF SLOT ALREADY BOOKED (except rejected)
+        // ⏱ SLOT CHECK
         const existing = await Appointment.findOne({
             doctorId,
             date,
             time,
-            status: { $ne: "rejected" }
+            status: { $ne: "rejected" },
         });
 
         if (existing) {
             return res.json({
                 success: false,
-                message: "This slot is already booked. Please choose another time."
+                message: "This slot is already booked. Please choose another time.",
             });
         }
 
@@ -95,6 +123,7 @@ router.post("/book", async (req, res) => {
             status: "pending",
         });
 
+        // 📧 EMAIL
         sendMail({
             email: patientEmail,
             subject: "Appointment Booked Successfully ✔",
@@ -114,7 +143,10 @@ router.post("/book", async (req, res) => {
 
     } catch (error) {
         console.log(error);
-        res.status(500).json({ success: false, message: "Server Error" });
+        res.status(500).json({
+            success: false,
+            message: "Server Error",
+        });
     }
 });
 

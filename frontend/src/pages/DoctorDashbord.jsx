@@ -26,6 +26,7 @@ const DoctorDashboard = () => {
 
   const handleLogout = () => {
     Cookies.remove("doctorToken");
+    Cookies.remove("doctorId");
     navigate("/doctor-login");
   };
 

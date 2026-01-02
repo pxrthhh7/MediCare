@@ -25,6 +25,7 @@ const SuperAdmin = () => {
 
   const handleLogout = () => {
     Cookies.remove("token");
+    localStorage.removeItem("role")
     navigate("/");
   };
 

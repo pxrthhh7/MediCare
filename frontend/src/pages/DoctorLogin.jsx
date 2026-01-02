@@ -40,7 +40,7 @@ const DoctorLogin = () => {
             if (res.data.token) {
                 Cookies.set("doctorToken", res.data.token, { expires: 7 });
                 Cookies.set("doctorId", res.data.doctor._id, { expires: 7 })
-                navigate("/doctor-dashboard");
+                navigate("/");
             }
 
         } catch (err) {

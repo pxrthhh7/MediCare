@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Cookies from "js-cookie";
 
 const BookAppointment = () => {
     const { id } = useParams();
@@ -22,10 +23,8 @@ const BookAppointment = () => {
 
     const navigate = useNavigate();
 
-    // ⛔ Prevent past dates
     const today = new Date().toISOString().split("T")[0];
 
-    // 🔹 Generate 30-min time slots
     const generateTimeSlots = (start, end) => {
         const slots = [];
         let current = new Date(`2025-01-01T${start}`);
@@ -46,7 +45,6 @@ const BookAppointment = () => {
         return slots;
     };
 
-    // 🔹 Fetch doctor data
     useEffect(() => {
         axios
             .get("http://localhost:5000/doctor/fetch-doctors")
@@ -62,11 +60,10 @@ const BookAppointment = () => {
             .catch((err) => console.log(err));
     }, [id]);
 
-    // 🔹 Fetch booked slots when date changes
     useEffect(() => {
         if (date && doctor?._id) {
-            setBookedSlots([]);        // ✅ clear previous date slots
-            setSelectedTime("");       // ✅ reset selected time
+            setBookedSlots([]);
+            setSelectedTime("");
 
             axios
                 .get(
@@ -74,7 +71,7 @@ const BookAppointment = () => {
                 )
                 .then((res) => {
                     if (res.data.success) {
-                        setBookedSlots(res.data.slots); // must match slot format
+                        setBookedSlots(res.data.slots);
                     }
                 })
                 .catch((err) => console.log(err));
@@ -95,7 +92,6 @@ const BookAppointment = () => {
         return `${hours.toString().padStart(2, "0")}:${minutes}`;
     };
 
-    // 🔹 Convert "2:30 PM" → total minutes (e.g. 14*60 + 30)
     const convertToMinutes = (time12) => {
         const [clock, period] = time12.split(" ");
         let [hours, minutes] = clock.split(":").map(Number);
@@ -106,29 +102,38 @@ const BookAppointment = () => {
         return hours * 60 + minutes;
     };
 
-    // 🔹 Get current time in minutes
     const getCurrentMinutes = () => {
         const now = new Date();
         return now.getHours() * 60 + now.getMinutes();
     };
 
     const isUserLoggedIn = () => {
-        return !!localStorage.getItem("userEmail");
+        return !!Cookies.get("token");
     };
 
+    const isAdminUser = () => {
+        return localStorage.getItem("role") === "admin";
+    };
 
-    // 🔹 Book Appointment
+    const isDoctorLoggedIn = () => {
+        return !!Cookies.get("doctorToken");
+    };
+
     const handleBooking = async () => {
 
-        // 🔐 LOGIN CHECK
         if (!isUserLoggedIn()) {
-            toast.info("Please login to book an appointment");
+            toast.info("Please login first to book an appointment");
+            setTimeout(() => navigate("/login"), 1500);
+            return;
+        }
 
-            // Optional: redirect after 1.5s
-            setTimeout(() => {
-                navigate("/login");
-            }, 1500);
+        if (isAdminUser()) {
+            toast.warning("Admin accounts cannot book appointments");
+            return;
+        }
 
+        if (isDoctorLoggedIn()) {
+            toast.warning("Doctors cannot book appointments");
             return;
         }
 
@@ -144,7 +149,12 @@ const BookAppointment = () => {
                     patientName: localStorage.getItem("userName"),
                     patientEmail: localStorage.getItem("userEmail"),
                     date,
-                    time: convertTo24Hour(selectedTime), // (as you already fixed)
+                    time: convertTo24Hour(selectedTime),
+                },
+                {
+                    headers: {
+                        Authorization: `Bearer ${Cookies.get("token")}`,
+                    },
                 }
             );
 
@@ -155,11 +165,10 @@ const BookAppointment = () => {
                 toast.error(res.data.message);
             }
 
-        } catch (error) {
+        } catch {
             toast.error("Server error");
         }
     };
-
 
     return (
         <div className="container mx-auto px-4 py-12 pt-24">
@@ -326,9 +335,15 @@ const BookAppointment = () => {
 
                         <button
                             onClick={handleBooking}
-                            disabled={!date || !selectedTime}
+                            disabled={
+                                !date ||
+                                !selectedTime ||
+                                !isUserLoggedIn() ||
+                                isAdminUser() ||
+                                isDoctorLoggedIn()
+                            }
                             className={`w-full h-11 rounded-md flex items-center justify-center gap-2 text-white
-    ${!date || !selectedTime
+        ${!date || !selectedTime || !isUserLoggedIn() || isAdminUser()
                                     ? "bg-gray-400 cursor-not-allowed"
                                     : "bg-[#10b5cb] hover:bg-[#0da7bb]"
                                 }`}
@@ -337,11 +352,27 @@ const BookAppointment = () => {
                             Confirm Booking
                         </button>
 
-                        {!localStorage.getItem("userEmail") && (
+                        {/* Admin Warning */}
+                        {isAdminUser() && isUserLoggedIn() && (
+                            <p className="text-sm text-orange-500 text-center mt-3">
+                                ⚠ Admin accounts are not allowed to book appointments
+                            </p>
+                        )}
+
+                        {/* Doctor Warning */}
+                        {isDoctorLoggedIn() && (
+                            <p className="text-sm text-blue-500 text-center mt-3">
+                                ⚠ Doctors cannot book appointments
+                            </p>
+                        )}
+
+                        {/* Not Logged In Warning */}
+                        {!isUserLoggedIn() && !isDoctorLoggedIn() && (
                             <p className="text-sm text-red-500 text-center mt-3">
                                 ⚠ Please login to book an appointment
                             </p>
                         )}
+
 
                         <p className="text-xs text-center text-gray-500 mt-4">
                             By booking, you agree to our Terms & Conditions

@@ -235,7 +235,7 @@ router.post("/doctor-login", async (req, res) => {
             });
         }
 
-        const token = jwt.sign({ id: existingDoctor._id }, "doctorSecretKey", { expiresIn: "7d" });
+        const token = jwt.sign({ id: existingDoctor._id, role: "doctor", }, "doctorSecretKey", { expiresIn: "7d" });
 
         return res.json({
             success: true,

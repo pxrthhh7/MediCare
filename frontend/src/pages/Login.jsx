@@ -42,20 +42,20 @@ const Login = () => {
                 userInfo
             );
 
-            // ❌ LOGIN FAILED
             if (!res.data.success) {
                 toast.error(res.data.message || "Login failed");
                 return;
             }
 
-            // ✅ LOGIN SUCCESS
             toast.success(res.data.message || "Login successful");
 
             Cookies.set("token", res.data.token, { expires: 7 });
 
+            localStorage.setItem("role", res.data.isAdmin ? "admin" : "user");
+
             if (res.data.isAdmin) {
                 setTimeout(() => {
-                    navigate("/super-admin");
+                    navigate("/");
                 }, 1500);
             } else {
                 localStorage.setItem("userName", res.data.user.name);
