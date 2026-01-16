@@ -80,7 +80,7 @@ const Navbar = () => {
           <li>
             <Link
               to="/doctors"
-              className={`${isActive("/find-doctor") ? "text-[#10b5cb]" : "text-gray-400 hover:text-[#10b5cb]"} duration-200`}
+              className={`${isActive("/doctors") ? "text-[#10b5cb]" : "text-gray-400 hover:text-[#10b5cb]"} duration-200`}
             >
               Find Doctor
             </Link>
